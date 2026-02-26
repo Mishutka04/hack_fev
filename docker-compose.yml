@@ -1,0 +1,63 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: enigma-db
+    environment:
+      POSTGRES_USER: support_user
+      POSTGRES_PASSWORD: support_password
+      POSTGRES_DB: support_db
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - enigma-net
+
+  backend:
+    build:
+      context: ./backend
+    container_name: enigma-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://support_user:support_password@db:5432/support_db
+      ML_SERVICE_URL: http://ml:8001
+    depends_on:
+      - db
+      - ml
+    networks:
+      - enigma-net
+
+  ml:
+    build:
+      context: ./ml_service
+    container_name: enigma-ml
+    networks:
+      - enigma-net
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: enigma-frontend
+    depends_on:
+      - backend
+    networks:
+      - enigma-net
+
+  nginx:
+    build:
+      context: ./nginx
+    container_name: enigma-nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - enigma-net
+
+volumes:
+  db_data:
+
+networks:
+  enigma-net:
+    driver: bridge
+
